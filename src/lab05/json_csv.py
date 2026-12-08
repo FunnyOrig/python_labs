@@ -1,91 +1,72 @@
-import json
+from __future__ import annotations
+
 import csv
+import json
 from pathlib import Path
-from src.lib.io_helpers import read_text, write_csv, ensure_parent_dir
+
+def is_list_of_dicts(data) -> bool:
+    """True, если data это список словарей, среди которых есть непустой."""
+    return isinstance(data, list) and all(isinstance(dict_x, dict) for dict_x in data) and any(data)
+
+
+def check_suffix(path: str | Path, suffix: str) -> None:
+    """Проверяет расширение файла, иначе ValueError."""
+    if Path(path).suffix.lower() != suffix:
+        raise ValueError(f"Неверный тип файла: ожидается {suffix}, получен {Path(path).suffix or 'без расширения'}")
+
 
 def json_to_csv(json_path: str, csv_path: str) -> None:
+    """Преобразует JSON-файл (список словарей) в CSV.
 
-    if Path(json_path).suffix.lower() != ".json" or Path(csv_path).suffix.lower() != ".csv":
-        raise ValueError("Неверный тип файла")
+    Колонки: ключи первого объекта, затем новые ключи из следующих объектов
+    в порядке появления. Отсутствующие поля заполняются пустыми строками.
+    Кодировка UTF-8.
 
-    if not Path(json_path).is_file():
-        raise FileNotFoundError(f"Файл не найден: {json_path}")
+    Raises:
+        ValueError: неверный тип файла, пустой JSON, не список словарей.
+        FileNotFoundError: JSON-файл не найден.
+    """
+    check_suffix(json_path, '.json')
+    check_suffix(csv_path, '.csv')
 
-    text = read_text(json_path)
-
-    if not text.strip():
-        raise ValueError("Пустой json-файл")
+    data = Path(json_path).read_text(encoding="utf-8")
 
     try:
-        data = json.loads(text)
+        data = json.loads(data)
     except json.JSONDecodeError:
-        raise ValueError("Ошибочный json-файл")
+        raise ValueError("Пустой JSON или неподдерживаемая структура") from None
+    if not is_list_of_dicts(data): 
+        raise ValueError("Пустой JSON или неподдерживаемая структура")
 
-    if not all(isinstance(item, dict) for item in data):
-        raise ValueError("json-файл должен содержать список словарей")
+    fieldnames = list(dict.fromkeys(key for item in data for key in item))
 
-    fieldnames = sorted(set(
-        key for item in data for key in item
-    ))
-
-    if not fieldnames:
-        raise ValueError("json-файл не содержит полей")
-
-    rows = [
-        [item.get(key, "") for key in fieldnames]
-        for item in data
-    ]
-
-    write_csv(rows, csv_path, header=tuple(fieldnames))
+    Path(csv_path).parent.mkdir(parents=True, exist_ok=True)
+    with Path(csv_path).open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, restval="")
+        writer.writeheader()
+        writer.writerows(data)
 
 
 def csv_to_json(csv_path: str, json_path: str) -> None:
+    """Преобразует CSV (с заголовком) в JSON: список словарей.
 
-    if Path(csv_path).suffix.lower() != ".csv" or Path(json_path).suffix.lower() != ".json":
-        raise ValueError("Неверный тип файла")
+    Все значения сохраняются как строки. Кодировка UTF-8.
 
-    if not Path(csv_path).is_file():
-            raise FileNotFoundError(f"Файл не найден: {csv_path}")
+    Raises:
+        ValueError: неверный тип файла, пустой CSV, нет заголовка или данных.
+        FileNotFoundError: CSV-файл не найден.
+    """
+    check_suffix(csv_path, ".csv")
+    check_suffix(json_path, ".json")
 
-    text = read_text(csv_path)
+    with Path(csv_path).open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f, restval="")
+        if not reader.fieldnames:
+            raise ValueError("CSV без заголовка или пустой")
+        rows = list(reader)
+    if not rows:
+        raise ValueError("В CSV нет строк данных")
 
-    try:
-        reader = csv.DictReader(text.splitlines(keepends=True), strict=True)
-        fieldnames = reader.fieldnames
-
-        if not fieldnames or not all(fieldnames):
-            raise ValueError("csv-файл не содержит корректного заголовка")
-
-        if len(fieldnames) != len(set(fieldnames)):
-            raise ValueError("Повторяющиеся заголовки csv-файла")
-
-        data = list(reader)
-    except csv.Error as e:
-        raise ValueError("Некорректный csv-файл") from e
-
-    if not data:
-        raise ValueError("csv-файл не содержит данных")
-
-    if any(None in row for row in data):
-        raise ValueError("Слишком много столбцов в csv-файле")
-
-    for row in data:
-        for key in fieldnames:
-            if row[key] is None:
-                row[key] = ""
-
-    ensure_parent_dir(json_path)
-
+    Path(json_path).parent.mkdir(parents=True, exist_ok=True)
     with Path(json_path).open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-
-if __name__ == "__main__":
-    json_to_csv(
-        "data/samples/people.json",
-        "data/out/people_from_json.csv"
-    )
-    csv_to_json(
-        "data/samples/people.csv",
-                "data/out/people_from_csv.json"
-    )
+        json.dump(rows, f, ensure_ascii=False, indent=2)
