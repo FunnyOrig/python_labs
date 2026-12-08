@@ -442,35 +442,35 @@ python -m src.lab09.cli_students add --fio "Иванов Иван Иванови
 
 Исходный файл students.csv:
 
-![img1](../../images/lab09/image1.png)
+![img1](../../images/lab09/image01.png)
 
 Добавление студента:
 
-![img2](../../images/lab09/image2.png)
+![img2](../../images/lab09/image02.png)
 
-![img3](../../images/lab09/image3.png)
+![img3](../../images/lab09/image03.png)
 
 Вывод списка с сортировкой (GPA):
 
-![img4](../../images/lab09/image4.png)
+![img4](../../images/lab09/image04.png)
 
 Вывод списка без сортировки:
 
-![img5](../../images/lab09/image5.png)
+![img5](../../images/lab09/image05.png)
 
 Поиск студента:
 
-![img6](../../images/lab09/image6.png)
+![img6](../../images/lab09/image06.png)
 
 Неудачный поиск:
 
-![img7](../../images/lab09/image9.png)
+![img7](../../images/lab09/image07.png)
 
 Обновление записи студента:
 
-![img8](../../images/lab09/image8.png)
+![img8](../../images/lab09/image08.png)
 
-![img9](../../images/lab09/image7.png)
+![img9](../../images/lab09/image09.png)
 
 Удаление студента:
 
